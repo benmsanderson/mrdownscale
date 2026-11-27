@@ -79,8 +79,13 @@ calcNonlandHighRes <- function(input, target, harmonizationPeriod, yearsSubset, 
     # Carbon gets its own pattern: biomass per harvested area differs some fiftyfold within a region
     pools <- sub("^.*\\.", "", grep("\\.(sec|pltns)", getItems(harvestArea, 3), value = TRUE))
     landYears <- getYears(landHighRes, as.integer = TRUE)
-    landEnd <- toolMaxHarvestPerYear(landHighRes, timestepAdjust = FALSE)
-    landEnd <- setYears(landEnd[, landYears[which(landYears == hp[1]) + 1], paste0("wood_harvest_area.", pools)], NULL)
+    landAll <- toolMaxHarvestPerYear(landHighRes, timestepAdjust = FALSE)[, , paste0("wood_harvest_area.", pools)]
+    landEnd <- setYears(landAll[, landYears[which(landYears == hp[1]) + 1], ], NULL)
+    # a cell that harvested but had almost no land left at the end of history would get an
+    # unbounded intensity, and take a whole region's harvest once its land returns; its mean land
+    # over the history years bounds it
+    landYearsHist <- intersect(paste0("y", landYears[landYears > hp[1] - 9 & landYears <= hp[1] + 1]), getYears(landAll))
+    landEnd[] <- pmax(landEnd, setYears(dimSums(landAll[, landYearsHist, ], dim = 2) / length(landYearsHist), NULL))
     histHarvest <- setYears(histHarvest[getItems(landEnd, 1), , ], NULL)
     intensityOf <- function(category) {
       h <- histHarvest[, , paste0(category, ".", pools)]
