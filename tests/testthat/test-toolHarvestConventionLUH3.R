@@ -70,6 +70,25 @@ test_that("harvest carbon no decline backs moves to the region's uncovered decli
   expect_equal(sum(y[, , c("primf_bioh", "secdf_bioh")]), 50)
 })
 
+test_that("carbon no decline takes goes to the region's secondary harvest", {
+  items <- c("primn_harv", "primn_bioh", "secnf_harv", "secnf_bioh", "primn_to_secdn")
+  x <- new.magpie(c("A.1", "A.2", "A.3", "B.4"), 2030, items, fill = 0)
+  # A.1 harvests primary non-forest (0.05, 20 kg C) but loses none; A.2 and A.3
+  # harvest secondary non-forest at 100 and 400 kg C per unit area; B.4 is
+  # another region with secondary harvest
+  x["A.1", , c("primn_harv", "primn_bioh")] <- c(0.05, 20)
+  x["A.2", , c("secnf_harv", "secnf_bioh")] <- c(0.1, 10)
+  x["A.3", , c("secnf_harv", "secnf_bioh")] <- c(0.1, 40)
+  x["B.4", , c("secnf_harv", "secnf_bioh")] <- c(0.1, 10)
+  y <- toolHarvestConventionLUH3(x, region = c("A", "A", "A", "B"))
+  # A.1's carbon goes to A.2 and A.3 by the carbon they harvest (1:4), at their
+  # own density; none stays in A.1, none crosses to B
+  expect_equal(as.vector(y[, , "secnf_bioh"]), c(0, 14, 56, 10))
+  expect_equal(as.vector(y[, , "secnf_harv"]), c(0, 0.14, 0.14, 0.1))
+  expect_equal(as.vector(y[, , "primn_bioh"]), c(0, 0, 0, 0))
+  expect_equal(sum(y[, , c("primn_bioh", "secnf_bioh")]), sum(x[, , c("primn_bioh", "secnf_bioh")]))
+})
+
 test_that("data without gross transitions pass through unchanged", {
   x <- new.magpie("A.1", 2030, c("primf_harv", "primf_bioh", "secdf_harv", "secdf_bioh"), fill = 1)
   expect_identical(toolHarvestConventionLUH3(x), x)

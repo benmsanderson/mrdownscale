@@ -26,9 +26,13 @@
 #' of the harvest area its decline backs, and carbon whose harvest area no
 #' primary decline backs is moved, at the density it was harvested at, to the
 #' cells of the same region whose decline the chain's harvest area does not
-#' cover. Only what the region has no such cells for goes, with its area, to
-#' the secondary source of the same kind in the same cell. Total harvested
-#' carbon is unchanged.
+#' cover. What that decline cannot take goes to the region's secondary harvest
+#' of the same kind (secdf for primf, secnf for primn), in proportion to the
+#' carbon each cell harvests there and at that cell's carbon per harvested
+#' area; only a region with no such harvest keeps it, with its area, as
+#' secondary harvest in the same cell. Primary harvest is placed by land, so
+#' carbon left in place would sit on cells with little secondary biomass.
+#' Total harvested carbon is unchanged.
 #'
 #' @param x magpie object with wood harvest (\code{*_harv}, \code{*_bioh}) and
 #' gross transitions (\code{*_to_*}), as assembled in \code{\link{calcTransitionsNC}}
@@ -109,6 +113,27 @@ toolHarvestConventionLUH3 <- function(x, region = NULL) {
         left <- if (oc > 0) (oc - placed) / oc else 0
         movedBioh[cells, year, ] <- orphanBioh[cells, year, ] * left
         movedHarv[cells, year, ] <- orphanHarv[cells, year, ] * left
+      }
+    }
+
+    # what is left goes to the region's secondary harvest of the same kind, in
+    # proportion to the carbon it harvests and at its own carbon per area, so it
+    # lands where secondary harvest happens, not on the cells left with primary
+    # land no decline backs; a region without such harvest keeps it in place
+    secHarv <- magclass::setNames(x[, , paste0(secondary, "_harv")], paste0(primary, "_harv"))
+    secBioh <- magclass::setNames(x[, , paste0(secondary, "_bioh")], paste0(primary, "_bioh"))
+    secHarv[is.na(secHarv)] <- 0
+    secBioh[is.na(secBioh)] <- 0
+    secBioh[secHarv <= 0] <- 0
+    for (g in unique(groups)) {
+      cells <- which(groups == g)
+      for (year in getYears(x)) {
+        lc <- sum(movedBioh[cells, year, ])
+        rc <- sum(secBioh[cells, year, ])
+        if (lc <= 0 || rc <= 0) next
+        movedBioh[cells, year, ] <- lc * as.vector(secBioh[cells, year, ]) / rc
+        movedHarv[cells, year, ] <- lc * as.vector(secHarv[cells, year, ]) / rc *
+          (as.vector(secBioh[cells, year, ]) > 0)
       }
     }
 
